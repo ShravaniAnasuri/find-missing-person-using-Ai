@@ -1,0 +1,32 @@
+
+1.  cd "D:\\OneDrive\\Documents\\GitHub\\main projects\\Finding-missing-person-using-AI"
+2.  python -m venv .venv
+3.  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+4.  .\\.venv\\Scripts\\Activate.ps1
+5.  python -m pip install --upgrade pip
+6.  python -m pip install -r requirements.txt
+7.  python -m streamlit run Home.py - for admin/ Officer
+8.  python -m streamlit run mobile\_app.py - for Common people
+
+egastraaa: 
+
+SMS/WhatsApp alert
+Send an SMS or WhatsApp message to the complainant when a possible match is found. This is useful because email may be missed.
+problems 
+
+Low-quality image warning
+Before accepting an upload, check if the face is blurry, too small, side-facing, or poorly lit.
+
+Emergency flag
+Mark sensitive cases as high priority, for example children, elderly, medical-risk persons, or recent disappearances.
+
+Family-contact verification before notification
+Before sending a “person found” message, the admin can verify the complainant’s phone/email and choose whether the alert should say “possible match” or “confirmed found”.
+
+Silent watchlist
+For high-risk missing persons, mark them as “watchlist”. Any public upload that even weakly matches them gets flagged for admin review.
+
+Regional heatmap
+Not just a map of cases, but a heatmap showing where missing persons were last seen versus where found persons are commonly reported.
+
+
