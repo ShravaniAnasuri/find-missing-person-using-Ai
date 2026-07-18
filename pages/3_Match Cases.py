@@ -1,6 +1,7 @@
 import streamlit as st
 
 from pages.helper import db_queries, match_algo, train_model
+from pages.helper.runtime_paths import image_path
 
 # Distance threshold used in match_algo — keep in sync
 DISTANCE_THRESHOLD = 3.0
@@ -41,7 +42,7 @@ def case_viewer(registered_case_id: str, public_case_id: str, confidence: float 
 
         try:
             image_col.image(
-                "./resources/" + registered_case_id + ".jpg",
+                image_path(registered_case_id),
                 width=80,
                 use_container_width=False,
             )

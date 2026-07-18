@@ -6,6 +6,7 @@ import streamlit as st
 
 from pages.helper.data_models import RegisteredCases
 from pages.helper import db_queries
+from pages.helper.runtime_paths import image_path
 from pages.helper.utils import image_obj_to_numpy, detect_all_faces, draw_face_boxes
 
 st.set_page_config(page_title="Register New Case")
@@ -34,7 +35,7 @@ elif st.session_state["login_status"]:
             if st.session_state.get("nc_file_key") != file_key:
                 # New image uploaded — run detection and cache results
                 unique_id = str(uuid.uuid4())
-                uploaded_file_path = "./resources/" + unique_id + ".jpg"
+                uploaded_file_path = image_path(unique_id)
 
                 with open(uploaded_file_path, "wb") as f:
                     f.write(image_obj.read())

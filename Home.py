@@ -1,3 +1,4 @@
+import os
 import yaml
 from pathlib import Path
 
@@ -38,22 +39,24 @@ if "login_status" not in st.session_state:
 
 
 def load_login_config():
-    """Load auth config locally or from Streamlit Cloud secrets."""
+    """Load auth config locally, from Railway, or from Streamlit secrets."""
     config_path = Path("login_config.yml")
     if config_path.exists():
         return yaml.load(config_path.read_text(encoding="utf-8"), Loader=SafeLoader)
 
-    try:
-        config_yaml = st.secrets.get("login_config_yaml")
-    except Exception:
-        config_yaml = None
+    config_yaml = os.environ.get("LOGIN_CONFIG_YAML")
+    if not config_yaml:
+        try:
+            config_yaml = st.secrets.get("login_config_yaml")
+        except Exception:
+            config_yaml = None
 
     if config_yaml:
         return yaml.load(config_yaml, Loader=SafeLoader)
 
     st.error(
         "Login configuration is missing. Add login_config.yml locally, or add "
-        "login_config_yaml to Streamlit Cloud secrets."
+        "LOGIN_CONFIG_YAML as a Railway variable."
     )
     st.stop()
 

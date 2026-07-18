@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 
 from pages.helper import db_queries
+from pages.helper.runtime_paths import image_path
 
 PAGE_SIZE = 10
 
@@ -41,7 +42,7 @@ def case_viewer(case, is_admin: bool = False):
 
     try:
         image_col.image(
-            "./resources/" + str(case_id) + ".jpg",
+            image_path(str(case_id)),
             width=120,
             use_container_width=False,
         )
@@ -100,7 +101,7 @@ def public_case_viewer(case: list) -> None:
 
     try:
         image_col.image(
-            "./resources/" + case_id + ".jpg",
+            image_path(case_id),
             width=120,
             use_container_width=False,
         )

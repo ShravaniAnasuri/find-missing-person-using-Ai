@@ -3,8 +3,9 @@ import sqlite3
 from sqlmodel import SQLModel, create_engine, Session, select
 
 from pages.helper.data_models import RegisteredCases, PublicSubmissions
+from pages.helper.runtime_paths import DATABASE_PATH
 
-DATABASE_URL = "sqlite:///sqlite_database.db"
+DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 engine = create_engine(DATABASE_URL, echo=False)
 
 
@@ -26,7 +27,7 @@ def _migrate_db():
         ("publicsubmissions", "matched_case_status", "TEXT"),
     ]
     try:
-        con = sqlite3.connect("sqlite_database.db")
+        con = sqlite3.connect(DATABASE_PATH)
         cursor = con.cursor()
         for table, column, col_type in new_columns:
             try:

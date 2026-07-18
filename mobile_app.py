@@ -7,6 +7,7 @@ import streamlit as st
 
 from pages.helper import db_queries, match_algo
 from pages.helper.data_models import PublicSubmissions
+from pages.helper.runtime_paths import image_path
 from pages.helper.utils import (
     image_obj_to_numpy,
     extract_face_mesh_landmarks,
@@ -14,6 +15,12 @@ from pages.helper.utils import (
 )
 
 st.set_page_config("Public Submission", initial_sidebar_state="collapsed")
+st.markdown("""
+<style>
+#MainMenu, footer, [data-testid="stHeader"], [data-testid="stToolbar"],
+[data-testid="stDecoration"] { display: none; }
+</style>
+""", unsafe_allow_html=True)
 
 st.title("Report a Sighting")
 
@@ -41,7 +48,7 @@ if upload_mode == "Image":
             unique_id = str(uuid.uuid4())
 
             with st.spinner("Processing..."):
-                uploaded_file_path = "./resources/" + unique_id + ".jpg"
+                uploaded_file_path = image_path(unique_id)
                 with open(uploaded_file_path, "wb") as f:
                     f.write(image_obj.read())
 
