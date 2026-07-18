@@ -5,9 +5,14 @@ import tempfile
 
 import streamlit as st
 
-from pages.helper import db_queries, match_algo
+from pages.helper import db_queries
+from pages.helper import match_algo
 from pages.helper.data_models import PublicSubmissions
 from pages.helper.runtime_paths import image_path
+
+# Ensure the app's own SQLite database and tables exist before any form submission
+# queries run in this separate deployment entrypoint.
+db_queries.create_db()
 from pages.helper.utils import (
     image_obj_to_numpy,
     extract_face_mesh_landmarks,
