@@ -1,4 +1,5 @@
 import os
+import base64
 import yaml
 from pathlib import Path
 
@@ -44,7 +45,16 @@ def load_login_config():
     if config_path.exists():
         return yaml.load(config_path.read_text(encoding="utf-8"), Loader=SafeLoader)
 
-    config_yaml = os.environ.get("LOGIN_CONFIG_YAML")
+    encoded_config = os.environ.get("LOGIN_CONFIG_YAML_BASE64")
+    if encoded_config:
+        try:
+            config_yaml = base64.b64decode(encoded_config).decode("utf-8")
+        except (ValueError, UnicodeDecodeError) as exc:
+            st.error(f"LOGIN_CONFIG_YAML_BASE64 is invalid: {exc}")
+            st.stop()
+    else:
+        config_yaml = os.environ.get("LOGIN_CONFIG_YAML")
+
     if not config_yaml:
         try:
             config_yaml = st.secrets.get("login_config_yaml")
@@ -56,7 +66,7 @@ def load_login_config():
 
     st.error(
         "Login configuration is missing. Add login_config.yml locally, or add "
-        "LOGIN_CONFIG_YAML as a Railway variable."
+        "LOGIN_CONFIG_YAML_BASE64 as a Railway variable."
     )
     st.stop()
 
