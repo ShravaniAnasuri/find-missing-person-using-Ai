@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 
-from pages.helper import db_queries, emailer
+from pages.helper import db_queries
 
 PAGE_SIZE = 10
 
@@ -32,10 +32,8 @@ def case_viewer(case, is_admin: bool = False):
     # remaining: [name, age, status, last_seen]
     data_col, image_col, matched_col = st.columns([3, 1, 2])
 
-    status_value = None
     for label, value in zip(["Name", "Age", "Status", "Last Seen"], case):
         if value == "F":
-            status_value = "F"
             value = "Found"
         elif value == "NF":
             value = "Not Found"
@@ -55,22 +53,6 @@ def case_viewer(case, is_admin: bool = False):
         matched_col.write(f"**Submitted By:** {matched_with_details[0][1]}")
         matched_col.write(f"**Mobile:** {matched_with_details[0][2]}")
         matched_col.write(f"**Birth Marks:** {matched_with_details[0][3]}")
-
-    # Admin: resend notification email for Found cases
-    if is_admin and status_value == "F":
-        if st.button("📧 Send Notification Email", key=f"email_{case_id}"):
-            case_detail_rows = db_queries.get_registered_case_detail(case_id)
-            if case_detail_rows:
-                sent = emailer.send_match_notification(case_id, case_detail_rows[0])
-                if sent:
-                    complainant_email = (
-                        case_detail_rows[0][2] if len(case_detail_rows[0]) > 2 else None
-                    )
-                    st.success(
-                        f"✅ Email sent to {complainant_email or 'configured address'}."
-                    )
-                else:
-                    st.warning("⚠️ Email could not be sent. Check SMTP configuration.")
 
     # Admin: Edit / Delete
     if is_admin:

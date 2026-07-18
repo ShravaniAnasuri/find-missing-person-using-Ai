@@ -1,5 +1,6 @@
 *.pyc
 __pycache__
+.env
 sqlite_database.db
 classifier.pkl
 login_config.yml

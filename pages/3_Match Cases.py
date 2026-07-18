@@ -1,7 +1,6 @@
 import streamlit as st
 
 from pages.helper import db_queries, match_algo, train_model
-from pages.helper import emailer
 
 # Distance threshold used in match_algo — keep in sync
 DISTANCE_THRESHOLD = 3.0
@@ -48,21 +47,6 @@ def case_viewer(registered_case_id: str, public_case_id: str, confidence: float 
             )
         except Exception as img_err:
             st.warning(f"Could not load image: {str(img_err)}")
-
-        sent = False
-        # Send email only for strong matches (avoid spam)
-        if confidence is not None and confidence > 70:
-            sent = emailer.send_match_notification(
-                registered_case_id,
-                case_details,
-            )
-
-            if sent:
-                st.info(f"Email notification sent to {case_details[2]}.")
-            else:
-                st.warning("Email failed, but case marked as found.")
-        elif confidence is not None:
-            st.info("Email not sent automatically because match confidence is below 70%.")
 
     except Exception as e:
         import traceback

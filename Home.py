@@ -1,5 +1,6 @@
 import yaml
-import base64
+from pathlib import Path
+
 import streamlit as st
 from yaml import SafeLoader
 import streamlit_authenticator as stauth
@@ -9,15 +10,55 @@ from pages.helper import db_queries
 # Initialise DB once at startup
 db_queries.create_db()
 
+
+########18-07-2026 part 
+
+st.set_page_config(
+    page_title="Missing Person Identification System",
+    page_icon="🔎",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown("""
+<style>
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
+[data-testid="stHeader"] {display: none;}
+[data-testid="stToolbar"] {display: none;}
+[data-testid="stDecoration"] {display: none;}
+</style>
+""", unsafe_allow_html=True)
+
+####18-07-2026 part
+
+
 if "login_status" not in st.session_state:
     st.session_state["login_status"] = False
 
-try:
-    with open("login_config.yml") as file:
-        config = yaml.load(file, Loader=SafeLoader)
-except FileNotFoundError:
-    st.error("Configuration file 'login_config.yml' not found")
+
+def load_login_config():
+    """Load auth config locally or from Streamlit Cloud secrets."""
+    config_path = Path("login_config.yml")
+    if config_path.exists():
+        return yaml.load(config_path.read_text(encoding="utf-8"), Loader=SafeLoader)
+
+    try:
+        config_yaml = st.secrets.get("login_config_yaml")
+    except Exception:
+        config_yaml = None
+
+    if config_yaml:
+        return yaml.load(config_yaml, Loader=SafeLoader)
+
+    st.error(
+        "Login configuration is missing. Add login_config.yml locally, or add "
+        "login_config_yaml to Streamlit Cloud secrets."
+    )
     st.stop()
+
+
+config = load_login_config()
 
 authenticator = stauth.Authenticate(
     config["credentials"],
