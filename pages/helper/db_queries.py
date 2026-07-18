@@ -5,8 +5,19 @@ from sqlmodel import SQLModel, create_engine, Session, select
 from pages.helper.data_models import RegisteredCases, PublicSubmissions
 from pages.helper.runtime_paths import DATABASE_PATH
 
-DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
-engine = create_engine(DATABASE_URL, echo=False)
+DATABASE_URL = os.environ.get("DATABASE_URL")
+if DATABASE_URL:
+    # Normalize Heroku/Railway style Postgres URLs if needed.
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+else:
+    DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
+
+engine_kwargs = {"echo": False}
+if DATABASE_URL.startswith("sqlite:///"):
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+
+engine = create_engine(DATABASE_URL, **engine_kwargs)
 
 
 def create_db():

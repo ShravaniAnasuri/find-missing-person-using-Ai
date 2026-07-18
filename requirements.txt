@@ -6,6 +6,7 @@ streamlit
 jinja2
 opencv-python-headless
 sqlmodel
+psycopg2-binary
 mediapipe
 streamlit-authenticator==0.4.2
 folium
