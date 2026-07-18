@@ -17,7 +17,27 @@ from pages.helper.utils import (
     image_obj_to_numpy,
     extract_face_mesh_landmarks,
     extract_unique_faces_from_video,
+    parse_key_value_text,
 )
+
+MOBILE_FORM_FIELD_MAP = {
+    "name": "sub_name",
+    "your name": "sub_name",
+    "mobile": "mobile_number",
+    "mobile number": "mobile_number",
+    "email": "email",
+    "location": "address",
+    "address": "address",
+    "birth marks": "birth_marks",
+    "birthmarks": "birth_marks",
+    "identifying features": "birth_marks",
+}
+
+MOBILE_REQUIRED_FIELDS = [
+    ("Name", "sub_name"),
+    ("Mobile Number", "mobile_number"),
+    ("Location", "address"),
+]
 
 st.set_page_config("Public Submission", initial_sidebar_state="collapsed")
 st.markdown("""
@@ -71,14 +91,53 @@ if upload_mode == "Image":
                     st.success("✅ Face detected.")
 
     if image_obj and face_detected:
-        with form_col.form(key="image_submission_form"):
-            sub_name = st.text_input("Your Name *")
-            mobile_number = st.text_input("Your Mobile Number * (10 digits)")
-            email = st.text_input("Your Email")
-            address = st.text_input("Location where person was seen *")
-            birth_marks = st.text_input("Birth Marks / Identifying Features")
+        with form_col:
+            detail_file = st.file_uploader(
+                "Upload details file to auto-fill (optional)",
+                type=["txt"],
+                key="mobile_details_file_image",
+            )
+            if detail_file is not None:
+                text = detail_file.getvalue().decode("utf-8", errors="replace")
+                parsed_values, warnings = parse_key_value_text(
+                    text,
+                    MOBILE_FORM_FIELD_MAP,
+                    required_fields=MOBILE_REQUIRED_FIELDS,
+                )
+                for field_name, field_value in parsed_values.items():
+                    st.session_state[field_name] = field_value
+                if warnings:
+                    for warning in warnings:
+                        st.warning(warning)
 
-            submit_bt = st.form_submit_button("Submit")
+            with st.form(key="image_submission_form"):
+                sub_name = st.text_input(
+                    "Your Name *",
+                    value=st.session_state.get("sub_name", ""),
+                    key="sub_name",
+                )
+                mobile_number = st.text_input(
+                    "Your Mobile Number * (10 digits)",
+                    value=st.session_state.get("mobile_number", ""),
+                    key="mobile_number",
+                )
+                email = st.text_input(
+                    "Your Email",
+                    value=st.session_state.get("email", ""),
+                    key="email",
+                )
+                address = st.text_input(
+                    "Location where person was seen *",
+                    value=st.session_state.get("address", ""),
+                    key="address",
+                )
+                birth_marks = st.text_input(
+                    "Birth Marks / Identifying Features",
+                    value=st.session_state.get("birth_marks", ""),
+                    key="birth_marks",
+                )
+
+                submit_bt = st.form_submit_button("Submit")
 
             if submit_bt:
                 errors = []
@@ -159,14 +218,53 @@ else:
                         thumb_cols[idx % 4].image(frame_rgb, width=100)
 
     if extracted_faces:
-        with form_col.form(key="video_submission_form"):
-            sub_name = st.text_input("Your Name *")
-            mobile_number = st.text_input("Your Mobile Number * (10 digits)")
-            email = st.text_input("Your Email")
-            address = st.text_input("Location where person was seen *")
-            birth_marks = st.text_input("Birth Marks / Identifying Features")
+        with form_col:
+            detail_file = st.file_uploader(
+                "Upload details file to auto-fill (optional)",
+                type=["txt"],
+                key="mobile_details_file_video",
+            )
+            if detail_file is not None:
+                text = detail_file.getvalue().decode("utf-8", errors="replace")
+                parsed_values, warnings = parse_key_value_text(
+                    text,
+                    MOBILE_FORM_FIELD_MAP,
+                    required_fields=MOBILE_REQUIRED_FIELDS,
+                )
+                for field_name, field_value in parsed_values.items():
+                    st.session_state[field_name] = field_value
+                if warnings:
+                    for warning in warnings:
+                        st.warning(warning)
 
-            submit_bt = st.form_submit_button(f"Submit {len(extracted_faces)} face(s)")
+            with st.form(key="video_submission_form"):
+                sub_name = st.text_input(
+                    "Your Name *",
+                    value=st.session_state.get("sub_name", ""),
+                    key="sub_name",
+                )
+                mobile_number = st.text_input(
+                    "Your Mobile Number * (10 digits)",
+                    value=st.session_state.get("mobile_number", ""),
+                    key="mobile_number",
+                )
+                email = st.text_input(
+                    "Your Email",
+                    value=st.session_state.get("email", ""),
+                    key="email",
+                )
+                address = st.text_input(
+                    "Location where person was seen *",
+                    value=st.session_state.get("address", ""),
+                    key="address",
+                )
+                birth_marks = st.text_input(
+                    "Birth Marks / Identifying Features",
+                    value=st.session_state.get("birth_marks", ""),
+                    key="birth_marks",
+                )
+
+                submit_bt = st.form_submit_button(f"Submit {len(extracted_faces)} face(s)")
 
             if submit_bt:
                 errors = []

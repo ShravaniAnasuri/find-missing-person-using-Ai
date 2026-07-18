@@ -7,7 +7,40 @@ import streamlit as st
 from pages.helper.data_models import RegisteredCases
 from pages.helper import db_queries
 from pages.helper.runtime_paths import image_path
-from pages.helper.utils import image_obj_to_numpy, detect_all_faces, draw_face_boxes
+from pages.helper.utils import (
+    image_obj_to_numpy,
+    detect_all_faces,
+    draw_face_boxes,
+    parse_key_value_text,
+)
+
+ADMIN_FORM_FIELD_MAP = {
+    "name": "new_name",
+    "father's name": "father_name",
+    "father name": "father_name",
+    "age": "age",
+    "mobile number": "mobile_number",
+    "mobile": "mobile_number",
+    "aadhaar card": "adhaar_card",
+    "adhaar": "adhaar_card",
+    "address": "address",
+    "city": "city",
+    "birth marks": "birthmarks",
+    "birthmarks": "birthmarks",
+    "last seen": "last_seen",
+    "description": "description",
+    "complainant name": "complainant_name",
+    "complainant phone": "complainant_phone",
+    "complainant email": "complainant_email",
+}
+
+ADMIN_REQUIRED_FIELDS = [
+    ("Name", "new_name"),
+    ("City", "city"),
+    ("Last Seen", "last_seen"),
+    ("Complainant Name", "complainant_name"),
+    ("Complainant Phone", "complainant_phone"),
+]
 
 st.set_page_config(page_title="Register New Case")
 
@@ -107,26 +140,108 @@ elif st.session_state["login_status"]:
             unique_id = None
             faces = []
 
+    # Optional details file uploader — parsed values are stored in session_state
+    with form_col:
+        detail_file = st.file_uploader(
+            "Upload details file to auto-fill (optional)",
+            type=["txt"],
+            key="admin_details_file",
+        )
+        if detail_file is not None:
+            text = detail_file.getvalue().decode("utf-8", errors="replace")
+            parsed_values, warnings = parse_key_value_text(
+                text,
+                ADMIN_FORM_FIELD_MAP,
+                required_fields=ADMIN_REQUIRED_FIELDS,
+            )
+            for field_name, field_value in parsed_values.items():
+                if field_name == "age":
+                    try:
+                        st.session_state[field_name] = int(field_value)
+                    except ValueError:
+                        st.session_state[field_name] = 10
+                else:
+                    st.session_state[field_name] = field_value
+            if warnings:
+                for warning in warnings:
+                    st.warning(warning)
+
     # ── Registration form ─────────────────────────────────────────────────────
     face_ready = image_obj and faces and selected_face_idx is not None
 
     if face_ready:
-        with form_col.form(key="new_case_form"):
-            name = st.text_input("Name *")
-            father_name = st.text_input("Father's Name")
-            age = st.number_input("Age", min_value=1, max_value=120, value=10, step=1)
-            mobile_number = st.text_input("Mobile Number (10 digits)")
-            adhaar_card = st.text_input("Aadhaar Card (12 digits)")
-            address = st.text_input("Address")
-            city = st.text_input("City *")
-            birthmarks = st.text_input("Birth Marks")
-            last_seen = st.text_input("Last Seen *")
-            description = st.text_area("Description (optional)")
+        with form_col:
+            with st.form(key="new_case_form"):
+                name = st.text_input(
+                    "Name *",
+                    value=st.session_state.get("new_name", ""),
+                    key="new_name",
+                )
+                father_name = st.text_input(
+                    "Father's Name",
+                    value=st.session_state.get("father_name", ""),
+                    key="father_name",
+                )
+                age = st.number_input(
+                    "Age",
+                    min_value=1,
+                    max_value=120,
+                    value=st.session_state.get("age", 10),
+                    step=1,
+                    key="age",
+                )
+                mobile_number = st.text_input(
+                    "Mobile Number (10 digits)",
+                    value=st.session_state.get("mobile_number", ""),
+                    key="mobile_number",
+                )
+                adhaar_card = st.text_input(
+                    "Aadhaar Card (12 digits)",
+                    value=st.session_state.get("adhaar_card", ""),
+                    key="adhaar_card",
+                )
+                address = st.text_input(
+                    "Address",
+                    value=st.session_state.get("address", ""),
+                    key="address",
+                )
+                city = st.text_input(
+                    "City *",
+                    value=st.session_state.get("city", ""),
+                    key="city",
+                )
+                birthmarks = st.text_input(
+                    "Birth Marks",
+                    value=st.session_state.get("birthmarks", ""),
+                    key="birthmarks",
+                )
+                last_seen = st.text_input(
+                    "Last Seen *",
+                    value=st.session_state.get("last_seen", ""),
+                    key="last_seen",
+                )
+                description = st.text_area(
+                    "Description (optional)",
+                    value=st.session_state.get("description", ""),
+                    key="description",
+                )
 
-            st.markdown("**Complainant Details**")
-            complainant_name = st.text_input("Complainant Name *")
-            complainant_phone = st.text_input("Complainant Phone * (10 digits)")
-            complainant_email = st.text_input("Complainant Email")
+                st.markdown("**Complainant Details**")
+                complainant_name = st.text_input(
+                    "Complainant Name *",
+                    value=st.session_state.get("complainant_name", ""),
+                    key="complainant_name",
+                )
+                complainant_phone = st.text_input(
+                    "Complainant Phone * (10 digits)",
+                    value=st.session_state.get("complainant_phone", ""),
+                    key="complainant_phone",
+                )
+                complainant_email = st.text_input(
+                    "Complainant Email",
+                    value=st.session_state.get("complainant_email", ""),
+                    key="complainant_email",
+                )
 
             submit_bt = st.form_submit_button("Save Case")
 

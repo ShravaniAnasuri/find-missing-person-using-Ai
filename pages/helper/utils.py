@@ -56,6 +56,65 @@ def image_obj_to_numpy(image_obj) -> np.ndarray:
     return np.array(image)
 
 
+def parse_key_value_text(content: str, field_map: dict, required_fields: list[tuple] = None):
+    """Parse simple Key: Value text into a normalized field dictionary.
+
+    Args:
+        content: Text content from a .txt upload.
+        field_map: Mapping of normalized lower-case keys to target field names.
+        required_fields: Optional list of tuples [(display_name, field_name)] to warn on missing data.
+
+    Returns:
+        (parsed_dict, warnings_list)
+    """
+    parsed = {}
+    warnings = []
+
+    if not isinstance(content, str):
+        try:
+            content = str(content, encoding="utf-8")
+        except Exception:
+            content = str(content)
+
+    for lineno, raw_line in enumerate(content.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+        if ":" not in line:
+            warnings.append(
+                f"Line {lineno} is malformed. Expected 'Key: Value'."
+            )
+            continue
+
+        key, value = line.split(":", 1)
+        key = key.strip().lower()
+        value = value.strip()
+
+        if not key:
+            warnings.append(f"Line {lineno} has no field name.")
+            continue
+
+        if key in field_map:
+            if value:
+                parsed[field_map[key]] = value
+            else:
+                warnings.append(
+                    f"Line {lineno} found '{key}' but the value is empty."
+                )
+        else:
+            # Unknown keys are ignored, not treated as fatal.
+            continue
+
+    if required_fields:
+        missing = [name for name, field in required_fields if field not in parsed]
+        if missing:
+            warnings.append(
+                f"Missing required fields: {', '.join(missing)}."
+            )
+
+    return parsed, warnings
+
+
 def detect_all_faces(image: np.ndarray, max_faces: int = 5):
     """
     Detect up to max_faces in an image.
