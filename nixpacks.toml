@@ -1,0 +1,3 @@
+# OpenCV/MediaPipe import native Linux libraries at runtime.
+[phases.setup]
+aptPkgs = ["...", "libxcb1", "libgl1", "libglib2.0-0"]
