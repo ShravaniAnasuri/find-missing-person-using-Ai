@@ -243,12 +243,12 @@ elif st.session_state["login_status"]:
                     key="complainant_email",
                 )
 
-            submit_bt = st.form_submit_button("Save Case")
+                submit_bt = st.form_submit_button("Save Case")
 
-            if submit_bt:
-                errors = []
-                if not name.strip():
-                    errors.append("❌ Name is required.")
+                if submit_bt:
+                    errors = []
+                    if not name.strip():
+                        errors.append("❌ Name is required.")
                 if not last_seen.strip():
                     errors.append("❌ Last Seen location is required.")
                 if not complainant_name.strip():
