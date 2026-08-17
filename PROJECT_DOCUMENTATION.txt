@@ -1,0 +1,479 @@
+PROJECT DOCUMENTATION
+
+1. PROJECT OVERVIEW
+
+What the project does, in plain language
+- This project is a missing-person reporting and matching system built with AI.
+- It lets the public submit sightings with photos or videos, captures facial landmarks, stores details in a database, and lets officers/admins register missing-person cases and match them to public sighting reports.
+- The system aims to connect reported sightings with previously registered missing-person cases so law enforcement or volunteers can locate missing persons more effectively.
+
+The core problem it solves
+- The core problem is matching sighting reports from the public to missing-person records without manual inspection of every report.
+- It helps reduce the time and effort required to find likely matches by using face landmarks and similarity comparison.
+- It also addresses the problem of two separate portals needing to share the same case database.
+
+The tech stack used and why each was chosen
+- Streamlit: used for rapid web UI development for both admin and public portals. It makes it easy to build interactive forms, file upload, and display metrics without a traditional web framework.
+- MediaPipe: used for face detection and landmark extraction. MediaPipe is lightweight, accurate, and works well with images and videos.
+- SQLAlchemy / SQLModel: used as the ORM layer to define models and database operations in Python.
+- SQLite / PostgreSQL: SQLite is used as a local development fallback. PostgreSQL is used for shared production deployment across separate Railway services.
+- Railway: used for cloud deployment of two separate services, one for the admin portal and one for the public portal.
+- scikit-learn KNeighborsClassifier: used for KNN-based face matching and duplicate detection.
+- OpenCV (opencv-python-headless): used for image processing and video frame handling.
+- streamlit-authenticator: used to secure the admin portal with login authentication.
+- folium / streamlit-folium: used for visualizing case locations on a map in the admin portal.
+
+2. MODULE-WISE BREAKDOWN
+
+a) Face Detection & Landmark Extraction Module
+- Purpose: detect faces in uploaded images or video frames and convert them into a numeric representation that can be compared.
+- Files/functions: pages/helper/utils.py, extract_face_mesh_landmarks(), detect_all_faces(), extract_unique_faces_from_video(), image_obj_to_numpy().
+- Key logic:
+  - The app loads a MediaPipe face landmark model from face_landmarker.task.
+  - For each uploaded image or frame, it converts the raw upload into a NumPy RGB array.
+  - It runs MediaPipe face detection and landmark extraction.
+  - It returns a flattened list of landmarks in the form [x1, y1, z1, x2, y2, z2, ...] for each detected face.
+- Input: uploaded image or video frame.
+- Output: face landmark vectors and bounding boxes.
+
+b) Face Matching / KNN Comparison Module
+- Purpose: compare newly submitted sighting landmarks against registered missing-case landmarks to find likely matches.
+- Files/functions: pages/helper/match_algo.py, pages/helper/train_model.py, pages/helper/db_queries.py.
+- Key logic:
+  - The app fetches registered missing-case feature vectors and public submission feature vectors from the database.
+  - It converts the stored JSON face mesh to numeric columns in pandas DataFrames.
+  - It trains a KNN classifier where each registered missing case is a labeled example.
+  - It computes the nearest neighbor distance from each public submission to the registered cases.
+  - It flags a match only if the nearest distance is below a threshold (default 3.0).
+  - If the matched registered case is already marked "Found", it marks the submission as a duplicate.
+- Input: face landmark vectors from public submissions and registered cases.
+- Output: matching predictions, match confidence, and status updates.
+
+c) Admin Portal Module (Home.py) — case registration, review, status management
+- Purpose: allow authenticated officers to register missing-person cases, review cases, mark matches, and delete or edit cases.
+- Files/functions: Home.py, pages/1_Register New Case.py, pages/2_All Cases.py, pages/3_Match Cases.py, pages/5_Map.py, pages/helper/db_queries.py.
+- Key logic:
+  - Home.py handles login with streamlit-authenticator and shows a dashboard with metrics.
+  - pages/1_Register New Case.py lets officers upload a photo, detect faces, and fill case details.
+  - pages/2_All Cases.py shows registered cases and public submissions with filtering, search, pagination, and edit/delete controls.
+  - pages/3_Match Cases.py triggers a model refresh and match process, then updates the database if a match is confirmed.
+  - pages/5_Map.py renders a geographic summary of cases by city using folium.
+- Input: case registration details, uploaded photos, admin actions.
+- Output: stored registered cases, status metrics, matching actions, and case views.
+
+d) Public Portal Module (mobile_app.py) — public sighting reports
+- Purpose: let the public submit sightings via image or video uploads and store those submissions in the database.
+- Files/functions: mobile_app.py, pages/helper/db_queries.py, pages/helper/utils.py.
+- Key logic:
+  - The user selects image or video upload mode.
+  - For image mode, a single face is extracted and the user fills sighting details.
+  - For video mode, multiple faces can be extracted and each face is matched separately.
+  - Submissions are stored as PublicSubmissions records.
+  - The same KNN match module is used to compare submissions with registered cases.
+- Input: uploaded image/video, user details, optional text file autofill.
+- Output: new public submission records in the shared database.
+
+e) Database Layer Module (SQLAlchemy models, db_queries.py)
+- Purpose: define database schema, handle all CRUD queries, and initialize database tables.
+- Files/functions: pages/helper/data_models.py, pages/helper/db_queries.py, pages/helper/runtime_paths.py.
+- Key logic:
+  - data_models.py defines SQLModel models: PublicSubmissions and RegisteredCases.
+  - db_queries.py configures SQLAlchemy engine from DATABASE_URL or local SQLite fallback.
+  - db_queries.create_db() creates tables on startup and handles SQLite schema migrations.
+  - queries include register_new_case(), new_public_case(), fetch_public_cases(), fetch_registered_cases(), update_found_status(), delete_registered_case(), and more.
+- Input: model objects and query parameters.
+- Output: database records and query results.
+
+f) Auto-fill from Text File Module (recently added)
+- Purpose: let users upload a .txt file to auto-fill form fields in both portals.
+- Files/functions: pages/helper/utils.py parse_key_value_text(), mobile_app.py with MOBILE_FORM_FIELD_MAP, pages/1_Register New Case.py with ADMIN_FORM_FIELD_MAP.
+- Key logic:
+  - The helper reads the .txt content.
+  - It parses lines in the format "Key: Value".
+  - It matches keys case-insensitively to form field names.
+  - It stores parsed values in st.session_state and pre-fills form fields.
+  - It warns on missing or malformed fields without blocking the user.
+- Input: .txt file contents.
+- Output: pre-filled form fields.
+
+g) Deployment & Infrastructure Module (Railway, PostgreSQL, env vars, dual-service architecture)
+- Purpose: deploy two separate Streamlit entrypoints as independent services with a shared database.
+- Files/config: railway.toml, Dockerfile, requirements.txt, Home.py, mobile_app.py, pages/helper/db_queries.py.
+- Key logic:
+  - railway.toml uses Dockerfile and a start command that runs streamlit on the selected APP_ENTRYPOINT.
+  - Both services are expected to use the same DATABASE_URL environment variable.
+  - DB engine code normalizes postgres:// to postgresql:// and falls back to SQLite locally.
+- Input: GitHub repo, Railway service settings, DATABASE_URL env var.
+- Output: deployed admin portal and public portal with shared DB.
+
+3. DATABASE DESIGN
+
+Tables / models
+- PublicSubmissions:
+  - id: str, primary key
+  - submitted_by: Optional[str]
+  - face_mesh: str
+  - location: Optional[str]
+  - mobile: str
+  - email: Optional[str]
+  - status: str
+  - is_duplicate: bool
+  - duplicate_reason: str
+  - matched_case_status: str
+  - birth_marks: str
+  - submitted_on: datetime
+- RegisteredCases:
+  - id: str, primary key
+  - submitted_by: Optional[str]
+  - name: str
+  - father_name: Optional[str]
+  - age: Optional[str]
+  - complainant_name: str
+  - complainant_mobile: Optional[str]
+  - complainant_email: Optional[str]
+  - adhaar_card: str
+  - last_seen: str
+  - address: str
+  - city: Optional[str]
+  - description: Optional[str]
+  - face_mesh: str
+  - submitted_on: datetime
+  - status: str
+  - birth_marks: str
+  - matched_with: Optional[str]
+
+Relationships
+- There is no explicit foreign-key relationship defined in the SQLModel schema.
+- Logical relationship: a PublicSubmissions entry can be matched to a RegisteredCases entry via matched_with and duplicate detection.
+- matched_with stores the ID of a registered case when the submission is linked.
+
+Why PostgreSQL over SQLite
+- Railway deployment needs a shared database across two separate services.
+- SQLite stores data in a local file per service, causing isolation and missing case data.
+- PostgreSQL is a centralized server database, which both services can connect to using the same DATABASE_URL.
+- PostgreSQL is more suitable for production and multiple-service access.
+
+4. SYSTEM ARCHITECTURE
+
+How Home.py and mobile_app.py run as separate services
+- Home.py is the admin portal service entrypoint.
+- mobile_app.py is the public portal service entrypoint.
+- Each service is deployed independently on Railway and can use a separate domain.
+- They share code in pages/ and pages/helper/ but run in different containers/processes.
+
+How they now share one PostgreSQL database
+- pages/helper/db_queries.py reads DATABASE_URL from environment.
+- If DATABASE_URL exists, engine uses PostgreSQL.
+- Both services set the same Railway env var DATABASE_URL, so they connect to the same database.
+- Local fallback remains SQLite for single-machine development.
+
+Deployment flow: GitHub → Railway → two services → shared DB
+- Code changes are committed to GitHub.
+- Railway is configured with the repository and a Docker-based build.
+- Each Railway service is set to run streamlit on its selected entrypoint.
+- Railway env vars include DATABASE_URL and login config values.
+- Both services deploy, start, and connect to the shared PostgreSQL database.
+
+5. DEPLOYMENT STEPS (FROM SCRATCH)
+
+1. Create the GitHub repository and push the project files.
+2. Provision a PostgreSQL database on Railway or another provider.
+3. In Railway, create a new project and add one service for the admin portal.
+4. Set APP_ENTRYPOINT to Home.py for the admin service.
+5. Add DATABASE_URL env var in Railway with the PostgreSQL connection string.
+6. Add login config env vars or upload login_config.yml as needed.
+7. Deploy the Home.py service.
+8. Create a second Railway service for the public portal.
+9. Set APP_ENTRYPOINT to mobile_app.py for the public service.
+10. Set the same DATABASE_URL value on the mobile service.
+11. Deploy the mobile_app.py service.
+12. Verify both service domains are live and can access the shared DB.
+13. Test by submitting a case in Home.py and a sighting in mobile_app.py, then confirm both display the same shared data.
+
+6. ANTICIPATED VIVA/GUIDE QUESTIONS AND ANSWERS
+
+1. Why did you choose Streamlit instead of Flask or Django?
+- I chose Streamlit because it allows rapid prototyping of interactive data apps with very little boilerplate. It is ideal for my use case because the project needs forms, file uploads, and quick visualization without building separate frontend templates.
+
+2. Why did you start with SQLite and then move to PostgreSQL?
+- SQLite worked well for local development and prototype testing because it is file-based and easy to configure. I moved to PostgreSQL because the deployed services use separate volumes and need a shared centralized database.
+
+3. Why does the project use SQLModel/SQLAlchemy?
+- SQLModel provides a neat combination of Pydantic models and SQLAlchemy ORM. It makes schema definitions easy and keeps database interactions consistent.
+
+4. How does face matching work internally?
+- The app extracts facial landmarks with MediaPipe and stores them as flattened vectors. It trains a KNN classifier using registered missing cases, then compares public sighting vectors against that model to find the nearest neighbor.
+
+5. Why use KNN instead of deep learning embeddings?
+- KNN is simple, effective, and suitable for the scale of this prototype. It works with the extracted landmark vectors and requires no heavy GPU or large pretrained model.
+
+6. How does duplicate detection work?
+- If a public sighting matches a registered case that is already marked Found, the app marks the submission as duplicate. It uses the same nearest neighbor distance threshold.
+
+7. Why are admin and public portals separate services?
+- Separation keeps the public-facing endpoint simple and the admin portal secure. It also helps deployment: each portal can be managed independently on Railway.
+
+8. What was the "no such table" issue and how was it resolved?
+- The issue occurred because each service had its own SQLite file and the public portal started without table creation. I fixed it by ensuring `db_queries.create_db()` runs in mobile_app.py and by switching both services to a shared PostgreSQL database.
+
+9. How are user inputs validated?
+- The forms validate required fields, phone number length, Aadhaar length, and presence of required fields. Errors are shown with Streamlit messages.
+
+10. How do you handle malformed text file uploads?
+- The parser warns about malformed lines and missing required fields, but it does not crash. Users can still edit the fields manually.
+
+11. Why store face landmarks instead of raw images in the database?
+- Landmarks are compact numeric representations and useful for matching. Storing raw images in the database would be unnecessary and inefficient.
+
+12. Is the current database schema normalized?
+- The schema is functional but not fully normalized. It uses two main tables without explicit foreign keys, which simplifies the prototype and still supports matching.
+
+13. How do you ensure the same DB connection is used in both services?
+- Both services use the same `DATABASE_URL` environment variable and the same `pages/helper/db_queries.py` engine code.
+
+14. How would you improve security?
+- I would encrypt sensitive fields, use HTTPS everywhere, hide model files, and add role-based access control. I would also sanitize uploads and avoid storing personal identifiers without consent.
+
+15. What are the limitations of the current matching system?
+- It depends on landmark quality and a small KNN threshold. It may not work well with large pose changes, occlusions, or low-quality images.
+
+16. Could this work at scale?
+- For larger scale, I would use a proper face recognition pipeline, a dedicated vector database, and asynchronous processing. PostgreSQL is fine for moderate traffic but not ideal for very large matching workloads.
+
+17. Why does the app normalize `postgres://` to `postgresql://`?
+- SQLAlchemy requires `postgresql://`, while some providers return `postgres://`. This normalization ensures compatibility.
+
+18. Why use `streamlit_authenticator`?
+- It provides a convenient login system for Streamlit and makes the admin area secure without building a custom auth flow.
+
+19. How do you handle video uploads?
+- The public portal extracts multiple face frames from the video, deduplicates them, and submits one entry per detected face.
+
+20. Why is `create_db()` called on startup?
+- It ensures the database tables exist before any queries. This is important for a fresh deployment or a new shared database.
+
+21. What would you change with more time?
+- I would add proper user accounts, a full matching dashboard, better model evaluation, and more robust video processing. I would also use a proper face embedding model and a vector search database.
+
+22. How do you monitor the system?
+- Right now, it is mostly manual via logs and the Streamlit interface. In a production version, I would add metrics and alerts.
+
+23. Why use `folium` for maps?
+- `folium` is easy to integrate with Streamlit for geographic visualization and helps show case locations by city.
+
+24. Can public submissions be edited?
+- Not in the current app. Only admin registered cases can be edited or deleted.
+
+25. How do you handle missing form fields?
+- The parser only fills fields that exist in the text file. Missing fields remain blank so users can complete the form.
+
+7. KEY CHALLENGES AND HOW THEY WERE SOLVED
+
+1. Dual-service database isolation
+- Problem: Home.py and mobile_app.py each used their own SQLite file, so data was not shared.
+- Solution: Configured both services to use the same `DATABASE_URL` and switch to PostgreSQL in production.
+
+2. Missing table error on mobile app deployment
+- Problem: mobile_app.py started on a fresh volume without tables, causing `no such table: publicsubmissions`.
+- Solution: Ensured `db_queries.create_db()` runs in mobile_app.py on startup so tables are created if needed.
+
+3. Admin page submit button disappearance
+- Problem: refactoring the admin form caused `st.form_submit_button()` to be placed outside the `st.form()`.
+- Solution: Fixed indentation so the submit button remains inside the form block.
+
+4. Auto-fill uploader visibility
+- Problem: the optional text-file uploader was not visible in the admin flow because it depended on form rendering state.
+- Solution: Moved the uploader outside the face-ready gating and ensured local form state is preserved.
+
+5. Deployment entrypoint configuration
+- Problem: Railway needs a single start command but two different app entrypoints.
+- Solution: Used `APP_ENTRYPOINT` in `railway.toml` and the Docker start command to choose `Home.py` or `mobile_app.py` per service.
+
+6. PostgreSQL connection compatibility
+- Problem: Railway sometimes provides `postgres://` URLs which SQLAlchemy doesn’t accept.
+- Solution: Normalized `postgres://` to `postgresql://` in the DB engine configuration.
+
+7. Streaming and video face extraction
+- Problem: video uploads require frame extraction and duplicate face removal.
+- Solution: Implemented extraction and deduplication in `pages/helper/utils.py` with MediaPipe and OpenCV.
+
+Additional notes
+- The repository contains helper scripts and data files used for offline matching and debugging, but the core deployed app is based on Home.py, mobile_app.py, and the pages/ modules.
+- The app supports both image and video public reporting, which makes it flexible for citizens who may have a photo or just a short recording.
+
+
+TECHNOLOGY USAGE AND INSTALLATION
+
+This file documents where each listed technology is used in the repo and how to install it.
+
+1. Python
+- Used as the runtime language for the entire project.
+- Entry points: `Home.py`, `mobile_app.py`, and helper modules under `pages/helper/`.
+- Recommended version: Python 3.12 (Dockerfile uses `python:3.12-slim`).
+
+Installation:
+- Install Python 3.12 from python.org or your OS package manager.
+- Verify with:
+  ```bash
+  python --version
+  ```
+
+2. Streamlit
+- Used for UI rendering, forms, file upload, buttons, columns, and page layout.
+- Imported in: `Home.py`, `mobile_app.py`, `pages/1_Register New Case.py`, `pages/2_All Cases.py`, `pages/3_Match Cases.py`, `pages/4_Help.py`, `pages/5_Map.py`, `pages/helper/utils.py`, and `pages/helper/streamlit_helpers.py`.
+- Controls pages, authentication flow, and data entry.
+
+Installation:
+```bash
+pip install streamlit
+```
+
+3. MediaPipe
+- Used for facial landmark detection and face mesh extraction.
+- Imported in `pages/helper/utils.py`.
+- The project also downloads `face_landmarker.task` and uses MediaPipe's `FaceLandmarker` API.
+
+Installation:
+```bash
+pip install mediapipe
+```
+
+4. OpenCV (`opencv-python-headless`)
+- Used for video frame extraction and image processing.
+- Imported in `pages/helper/utils.py`.
+- Required for reading video uploads before face extraction.
+
+Installation:
+```bash
+pip install opencv-python-headless
+```
+
+5. SQLModel / SQLAlchemy
+- Used for database models and ORM operations.
+- Imported in `pages/helper/data_models.py` and `pages/helper/db_queries.py`.
+- Defines `RegisteredCases` and `PublicSubmissions` models.
+- Handles DB engine creation, sessions, selects, inserts, updates, and table creation.
+
+Installation:
+```bash
+pip install sqlmodel
+```
+
+6. PostgreSQL (production shared DB)
+- Used as the deployed production database across services.
+- Configured through `DATABASE_URL` in `pages/helper/db_queries.py`.
+- Both `Home.py` and `mobile_app.py` use the same PostgreSQL connection string when deployed on Railway.
+
+Installation / setup:
+- Provision PostgreSQL on Railway or another provider.
+- Set environment variable `DATABASE_URL` to the database URI.
+- Example URI:
+  ```bash
+  postgresql://user:password@host:port/dbname
+  ```
+
+7. SQLite (local fallback)
+- Used as the local fallback database when `DATABASE_URL` is not set.
+- Database path configured in `pages/helper/runtime_paths.py` and used by `pages/helper/db_queries.py`.
+- Local SQLite is used for development on a single machine.
+
+Installation:
+- SQLite is included with Python; no extra install required.
+- Run locally without a `DATABASE_URL` env var.
+
+8. `psycopg2-binary`
+- PostgreSQL driver used by SQLAlchemy when connecting to a PostgreSQL database.
+- Listed in `requirements.txt`.
+
+Installation:
+```bash
+pip install psycopg2-binary
+```
+
+9. scikit-learn (`KNeighborsClassifier`)
+- Used for face matching and duplicate detection.
+- Imported in `pages/helper/match_algo.py` and `pages/helper/train_model.py`.
+- Implements `KNeighborsClassifier` and label encoding for matching registered cases to public submissions.
+
+Installation:
+```bash
+pip install scikit-learn
+```
+
+10. pandas
+- Used for data manipulation when preparing training and matching datasets.
+- Imported in `pages/helper/match_algo.py`, `pages/helper/train_model.py`, `pages/2_All Cases.py`, and `pages/5_Map.py`.
+- Converts query results into DataFrames and builds summary tables.
+
+Installation:
+```bash
+pip install pandas
+```
+
+11. folium + `streamlit-folium`
+- Used for map display in the admin portal.
+- Imported in `pages/5_Map.py`.
+- Renders case counts by city on a geographic map.
+
+Installation:
+```bash
+pip install folium streamlit-folium
+```
+
+12. `streamlit-authenticator`
+- Used for admin login authentication in `Home.py`.
+- Provides the login form and session management.
+
+Installation:
+```bash
+pip install streamlit-authenticator==0.4.2
+```
+
+13. Railway (deployment)
+- Used to deploy the project as cloud services.
+- Configured via `railway.toml` and environment variables.
+- The repo uses Railway to host the `Home.py` admin portal and `mobile_app.py` public portal.
+
+Installation / setup:
+- Install Railway CLI (optional): https://railway.app/docs/cli
+- Login and link your project to the GitHub repo.
+- Configure `DATABASE_URL` and other env vars in Railway.
+
+14. Docker (via Dockerfile)
+- Used to create the container image for deployment.
+- The `Dockerfile` installs dependencies from `requirements.txt` and starts Streamlit.
+- Runs `streamlit run Home.py --server.address 0.0.0.0 --server.port ${PORT}` by default.
+
+Installation / setup:
+- Install Docker Desktop from docker.com.
+- Build the image locally with:
+  ```bash
+  docker build -t finding-missing-person .
+  ```
+- Run locally with:
+  ```bash
+  docker run -p 8501:8501 -e PORT=8501 finding-missing-person
+  ```
+
+15. Git / GitHub
+- Used for version control and repository hosting.
+- The active repository remote is `origin https://github.com/ShravaniAnasuri/find-missing-person-using-Ai.git`.
+- Changes are committed and pushed to GitHub before deployment.
+
+Installation:
+- Install Git from git-scm.com.
+- Configure with:
+  ```bash
+  git config --global user.name "Your Name"
+  git config --global user.email "you@example.com"
+  ```
+
+Global install command for this repo
+```bash
+pip install -r requirements.txt
+```
+
+If you use Docker, the dependencies are installed automatically in the container from `requirements.txt`.
+
+
+END OF DOCUMENTATION

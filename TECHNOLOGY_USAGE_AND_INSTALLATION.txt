@@ -1,0 +1,172 @@
+TECHNOLOGY USAGE AND INSTALLATION
+
+This file documents where each listed technology is used in the repo and how to install it.
+
+1. Python
+- Used as the runtime language for the entire project.
+- Entry points: `Home.py`, `mobile_app.py`, and helper modules under `pages/helper/`.
+- Recommended version: Python 3.12 (Dockerfile uses `python:3.12-slim`).
+
+Installation:
+- Install Python 3.12 from python.org or your OS package manager.
+- Verify with:
+  ```bash
+  python --version
+  ```
+
+2. Streamlit
+- Used for UI rendering, forms, file upload, buttons, columns, and page layout.
+- Imported in: `Home.py`, `mobile_app.py`, `pages/1_Register New Case.py`, `pages/2_All Cases.py`, `pages/3_Match Cases.py`, `pages/4_Help.py`, `pages/5_Map.py`, `pages/helper/utils.py`, and `pages/helper/streamlit_helpers.py`.
+- Controls pages, authentication flow, and data entry.
+
+Installation:
+```bash
+pip install streamlit
+```
+
+3. MediaPipe
+- Used for facial landmark detection and face mesh extraction.
+- Imported in `pages/helper/utils.py`.
+- The project also downloads `face_landmarker.task` and uses MediaPipe's `FaceLandmarker` API.
+
+Installation:
+```bash
+pip install mediapipe
+```
+
+4. OpenCV (`opencv-python-headless`)
+- Used for video frame extraction and image processing.
+- Imported in `pages/helper/utils.py`.
+- Required for reading video uploads before face extraction.
+
+Installation:
+```bash
+pip install opencv-python-headless
+```
+
+5. SQLModel / SQLAlchemy
+- Used for database models and ORM operations.
+- Imported in `pages/helper/data_models.py` and `pages/helper/db_queries.py`.
+- Defines `RegisteredCases` and `PublicSubmissions` models.
+- Handles DB engine creation, sessions, selects, inserts, updates, and table creation.
+
+Installation:
+```bash
+pip install sqlmodel
+```
+
+6. PostgreSQL (production shared DB)
+- Used as the deployed production database across services.
+- Configured through `DATABASE_URL` in `pages/helper/db_queries.py`.
+- Both `Home.py` and `mobile_app.py` use the same PostgreSQL connection string when deployed on Railway.
+
+Installation / setup:
+- Provision PostgreSQL on Railway or another provider.
+- Set environment variable `DATABASE_URL` to the database URI.
+- Example URI:
+  ```bash
+  postgresql://user:password@host:port/dbname
+  ```
+
+7. SQLite (local fallback)
+- Used as the local fallback database when `DATABASE_URL` is not set.
+- Database path configured in `pages/helper/runtime_paths.py` and used by `pages/helper/db_queries.py`.
+- Local SQLite is used for development on a single machine.
+
+Installation:
+- SQLite is included with Python; no extra install required.
+- Run locally without a `DATABASE_URL` env var.
+
+8. `psycopg2-binary`
+- PostgreSQL driver used by SQLAlchemy when connecting to a PostgreSQL database.
+- Listed in `requirements.txt`.
+
+Installation:
+```bash
+pip install psycopg2-binary
+```
+
+9. scikit-learn (`KNeighborsClassifier`)
+- Used for face matching and duplicate detection.
+- Imported in `pages/helper/match_algo.py` and `pages/helper/train_model.py`.
+- Implements `KNeighborsClassifier` and label encoding for matching registered cases to public submissions.
+
+Installation:
+```bash
+pip install scikit-learn
+```
+
+10. pandas
+- Used for data manipulation when preparing training and matching datasets.
+- Imported in `pages/helper/match_algo.py`, `pages/helper/train_model.py`, `pages/2_All Cases.py`, and `pages/5_Map.py`.
+- Converts query results into DataFrames and builds summary tables.
+
+Installation:
+```bash
+pip install pandas
+```
+
+11. folium + `streamlit-folium`
+- Used for map display in the admin portal.
+- Imported in `pages/5_Map.py`.
+- Renders case counts by city on a geographic map.
+
+Installation:
+```bash
+pip install folium streamlit-folium
+```
+
+12. `streamlit-authenticator`
+- Used for admin login authentication in `Home.py`.
+- Provides the login form and session management.
+
+Installation:
+```bash
+pip install streamlit-authenticator==0.4.2
+```
+
+13. Railway (deployment)
+- Used to deploy the project as cloud services.
+- Configured via `railway.toml` and environment variables.
+- The repo uses Railway to host the `Home.py` admin portal and `mobile_app.py` public portal.
+
+Installation / setup:
+- Install Railway CLI (optional): https://railway.app/docs/cli
+- Login and link your project to the GitHub repo.
+- Configure `DATABASE_URL` and other env vars in Railway.
+
+14. Docker (via Dockerfile)
+- Used to create the container image for deployment.
+- The `Dockerfile` installs dependencies from `requirements.txt` and starts Streamlit.
+- Runs `streamlit run Home.py --server.address 0.0.0.0 --server.port ${PORT}` by default.
+
+Installation / setup:
+- Install Docker Desktop from docker.com.
+- Build the image locally with:
+  ```bash
+  docker build -t finding-missing-person .
+  ```
+- Run locally with:
+  ```bash
+  docker run -p 8501:8501 -e PORT=8501 finding-missing-person
+  ```
+
+15. Git / GitHub
+- Used for version control and repository hosting.
+- The active repository remote is `origin https://github.com/ShravaniAnasuri/find-missing-person-using-Ai.git`.
+- Changes are committed and pushed to GitHub before deployment.
+
+Installation:
+- Install Git from git-scm.com.
+- Configure with:
+  ```bash
+  git config --global user.name "Your Name"
+  git config --global user.email "you@example.com"
+  ```
+
+Global install command for this repo
+```bash
+pip install -r requirements.txt
+```
+
+If you use Docker, the dependencies are installed automatically in the container from `requirements.txt`.
