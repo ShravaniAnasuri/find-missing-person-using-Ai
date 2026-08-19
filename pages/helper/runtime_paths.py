@@ -9,7 +9,13 @@ import os
 from pathlib import Path
 
 
-DATA_DIR = Path(os.environ.get("APP_DATA_DIR", Path.cwd())).resolve()
+configured_data_dir = os.environ.get("APP_DATA_DIR")
+DATA_DIR = Path(configured_data_dir or Path.cwd()).resolve()
+if DATA_DIR.exists() and not DATA_DIR.is_dir():
+    raise RuntimeError(
+        f"APP_DATA_DIR must be a directory, but points to a file: {DATA_DIR}. "
+        "Set it to /app/data in Railway."
+    )
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DATABASE_PATH = DATA_DIR / "sqlite_database.db"
